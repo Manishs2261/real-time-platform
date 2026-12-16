@@ -17,11 +17,22 @@ Including another URLconf
 import rest_framework_simplejwt
 from django.contrib import admin
 from django.urls import path,include
+from drf_spectacular.views import (
+SpectacularAPIView,
+SpectacularSwaggerView,
+SpectacularRedocView,
+)
 from rest_framework_simplejwt.views import TokenVerifyView, TokenRefreshView, TokenObtainPairView
 
 urlpatterns = [
+
+    path("api/schema/", SpectacularRedocView.as_view(),name="schema"),
+    path("docs/", SpectacularSwaggerView.as_view(url_name="schema"),name="swagger-ui"),
+    path("redoc/", SpectacularRedocView.as_view(),name="redoc"),
+
     path('admin/', admin.site.urls),
     path('api/account/',include("account.urls")),
     path('api/account/token/',TokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('api/account/token/refresh/',TokenRefreshView.as_view(), name='token_refresh'),
+    path("api/meetings/",include("meeting.urls")),
 ]
