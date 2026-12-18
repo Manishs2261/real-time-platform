@@ -15,4 +15,4 @@ class MeetingAdmin(admin.ModelAdmin):
     )
 
     list_filter = ("is_active","created_at")
-    search_fields = ("title","room_id","host_email")
+    search_fields = ("title","room_id","host__email")

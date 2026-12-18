@@ -16,6 +16,7 @@ class MeetingSerializer(serializers.ModelSerializer):
 
         read_only_fields = [
             "id",
+            "room_id",
             "host",
             "created_at",
         ]
