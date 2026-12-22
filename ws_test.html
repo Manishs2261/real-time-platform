@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<body>
+  <h3>WebSocket Room Test</h3>
+  <input id="room" placeholder="Enter room_id" />
+  <button onclick="connect()">Connect</button>
+  <button onclick="sendChat()">Send Hello</button>
+  <button onclick="ws && ws.close()">Disconnect</button>
+  <pre id="log"></pre>
+
+  <script>
+    let ws;
+    function log(msg) {
+      document.getElementById("log").textContent += msg + "\n";
+    }
+    function connect() {
+      if (ws) ws.close();
+      const roomId = document.getElementById("room").value.trim();
+      ws = new WebSocket(`ws://127.0.0.1:8000/ws/meeting/${roomId}/`);
+      ws.onopen = () => log("Connected!");
+      ws.onmessage = (e) => log("Received: " + e.data);
+      ws.onclose = (e) => log("Closed: " + e.code);
+    }
+    function sendChat() {
+      ws.send(JSON.stringify({ type: "chat", message: "Hello!" }));
+    }
+  </script>
+</body>
+</html>
