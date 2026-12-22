@@ -3,9 +3,12 @@
 <body>
   <h3>WebSocket Room Test</h3>
   <input id="room" placeholder="Enter room_id" />
+  <input id="token" placeholder="Enter JWT access token" style="width: 320px;" />
   <button onclick="connect()">Connect</button>
-  <button onclick="sendChat()">Send Hello</button>
   <button onclick="ws && ws.close()">Disconnect</button>
+  <br /><br />
+  <input id="msg" placeholder="Type a chat message" />
+  <button onclick="sendChat()">Send</button>
   <pre id="log"></pre>
 
   <script>
@@ -16,13 +19,19 @@
     function connect() {
       if (ws) ws.close();
       const roomId = document.getElementById("room").value.trim();
-      ws = new WebSocket(`ws://127.0.0.1:8000/ws/meeting/${roomId}/`);
+      const token = document.getElementById("token").value.trim();
+      const url = token
+        ? `ws://127.0.0.1:8000/ws/meeting/${roomId}/?token=${encodeURIComponent(token)}`
+        : `ws://127.0.0.1:8000/ws/meeting/${roomId}/`;
+
+      ws = new WebSocket(url);
       ws.onopen = () => log("Connected!");
       ws.onmessage = (e) => log("Received: " + e.data);
       ws.onclose = (e) => log("Closed: " + e.code);
     }
     function sendChat() {
-      ws.send(JSON.stringify({ type: "chat", message: "Hello!" }));
+      const text = document.getElementById("msg").value.trim() || "Hello!";
+      ws.send(JSON.stringify({ type: "chat", message: text }));
     }
   </script>
 </body>
