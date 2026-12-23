@@ -37,6 +37,7 @@ urlpatterns = [
     path("",TemplateView.as_view(template_name = "dashboard.html"), name="home"),
     path("login/",TemplateView.as_view(template_name = "login.html"),name='login-page'),
     path("register/", TemplateView.as_view(template_name = "register.html"),name = 'register-page'),
+    path("room/<str:room_id>/", TemplateView.as_view(template_name="room.html"), name="room-page"),
 
     path('admin/', admin.site.urls),
     path('api/account/',include("account.urls")),

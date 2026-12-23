@@ -1,7 +1,172 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Dashboard - Real-Time Platform</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 700px; margin: 40px auto; padding: 0 16px; }
+    .header { display: flex; justify-content: space-between; align-items: center; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin: 16px 0; }
+    .row { display: flex; gap: 8px; }
+    input { flex: 1; padding: 10px; }
+    button { padding: 10px 14px; background: #1a73e8; color: white; border: none; cursor: pointer; border-radius: 4px; }
+    button.danger { background: #d93025; }
+    button.secondary { background: #5f6368; }
+    .meeting-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; }
+    .error { color: #d93025; font-size: 14px; }
+  </style>
+</head>
 <body>
-  <h2>Logged in! Dashboard coming next...</h2>
-  <button onclick="localStorage.clear(); window.location.href='/login/';">Logout</button>
+  <div class="header">
+    <div>
+      <h2>Meetings Dashboard</h2>
+      <p id="userInfo">Loading profile...</p>
+    </div>
+    <button class="secondary" onclick="logout()">Logout</button>
+  </div>
+
+  <!-- Create Meeting -->
+  <div class="card">
+    <h3>New Meeting</h3>
+    <div class="row">
+      <input id="meetingTitle" placeholder="Meeting title (e.g. Team Standup)" />
+      <button onclick="createMeeting()">Create</button>
+    </div>
+  </div>
+
+  <!-- Join Meeting -->
+  <div class="card">
+    <h3>Join a Meeting</h3>
+    <div class="row">
+      <input id="joinRoomId" placeholder="Enter room_id (e.g. 2372bb605c)" />
+      <button onclick="joinMeeting()">Join</button>
+    </div>
+    <p class="error" id="joinError"></p>
+  </div>
+
+  <!-- My Hosted Meetings -->
+  <div class="card">
+    <h3>Your Hosted Meetings</h3>
+    <div id="meetingList">Loading...</div>
+  </div>
+
+  <script>
+    const token = localStorage.getItem("access_token");
+    if (!token) {
+      window.location.href = "/login/";
+    }
+
+    function authHeaders() {
+      return {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`,
+      };
+    }
+
+    function logout() {
+      localStorage.clear();
+      window.location.href = "/login/";
+    }
+
+    async function loadProfile() {
+      const res = await fetch("/api/account/profile/", { headers: authHeaders() });
+      if (res.status === 401) {
+        logout();
+        return;
+      }
+      const data = await res.json();
+      document.getElementById("userInfo").textContent =
+        `Signed in as ${data.first_name || data.email} (${data.email})`;
+    }
+
+    async function loadMeetings() {
+      const res = await fetch("/api/meetings/list/", { headers: authHeaders() });
+      if (!res.ok) return;
+      const meetings = await res.json();
+
+      const listEl = document.getElementById("meetingList");
+      listEl.innerHTML = "";
+
+      if (meetings.length === 0) {
+        listEl.textContent = "No meetings yet. Create one above!";
+        return;
+      }
+
+      meetings.forEach((m) => {
+        const row = document.createElement("div");
+        row.className = "meeting-item";
+
+        const info = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = m.title;
+        const meta = document.createElement("div");
+        meta.textContent = `Room ID: ${m.room_id} • ${m.is_active ? "Active" : "Ended"}`;
+        info.append(title, meta);
+
+        const actions = document.createElement("div");
+        actions.className = "row";
+
+        if (m.is_active) {
+          const joinBtn = document.createElement("button");
+          joinBtn.textContent = "Join";
+          joinBtn.onclick = () => window.location.href = `/room/${m.room_id}/`;
+
+          const endBtn = document.createElement("button");
+          endBtn.textContent = "End";
+          endBtn.className = "danger";
+          endBtn.onclick = () => endMeeting(m.room_id);
+
+          actions.append(joinBtn, endBtn);
+        }
+
+        row.append(info, actions);
+        listEl.appendChild(row);
+      });
+    }
+
+    async function createMeeting() {
+      const input = document.getElementById("meetingTitle");
+      const title = input.value.trim();
+      if (!title) return;
+
+      const res = await fetch("/api/meetings/create/", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ title }),
+      });
+
+      if (res.ok) {
+        input.value = "";
+        loadMeetings();
+      }
+    }
+
+    async function joinMeeting() {
+      const errorEl = document.getElementById("joinError");
+      errorEl.textContent = "";
+      const roomId = document.getElementById("joinRoomId").value.trim();
+      if (!roomId) return;
+
+      const res = await fetch(`/api/meetings/${roomId}/`, { headers: authHeaders() });
+      if (res.ok) {
+        window.location.href = `/room/${roomId}/`;
+      } else {
+        errorEl.textContent = "Meeting not found or has ended.";
+      }
+    }
+
+    async function endMeeting(roomId) {
+      const res = await fetch(`/api/meetings/${roomId}/end/`, {
+        method: "POST",
+        headers: authHeaders(),
+      });
+      if (res.ok) {
+        loadMeetings();
+      }
+    }
+
+    loadProfile();
+    loadMeetings();
+  </script>
 </body>
 </html>

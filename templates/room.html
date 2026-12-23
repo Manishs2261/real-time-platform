@@ -1,0 +1,334 @@
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Meeting Room - {{ room_id }}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, sans-serif; background: #202124; color: #fff; display: flex; flex-direction: column; height: 100vh; }
+    header { padding: 12px 20px; background: #292a2d; display: flex; justify-content: space-between; align-items: center; }
+    .main { flex: 1; display: flex; overflow: hidden; }
+    .videos { flex: 3; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; padding: 16px; overflow-y: auto; align-content: start; }
+    .video-card { position: relative; background: #3c4043; border-radius: 10px; overflow: hidden; aspect-ratio: 16 / 9; }
+    .video-card video { width: 100%; height: 100%; object-fit: cover; }
+    .video-label { position: absolute; bottom: 8px; left: 10px; background: rgba(0, 0, 0, 0.6); padding: 4px 8px; border-radius: 4px; font-size: 13px; }
+    .chat-panel { flex: 1; min-width: 280px; max-width: 360px; background: #fff; color: #202124; display: flex; flex-direction: column; }
+    .chat-header { padding: 12px 16px; font-weight: bold; border-bottom: 1px solid #ddd; }
+    .chat-messages { flex: 1; padding: 12px; overflow-y: auto; font-size: 14px; }
+    .chat-msg { margin-bottom: 8px; word-wrap: break-word; }
+    .chat-system { color: #5f6368; font-style: italic; font-size: 13px; }
+    .chat-input { display: flex; border-top: 1px solid #ddd; padding: 8px; gap: 6px; }
+    .chat-input input { flex: 1; padding: 8px; }
+    .controls { padding: 12px; background: #292a2d; display: flex; justify-content: center; gap: 12px; }
+    button { padding: 10px 16px; border: none; border-radius: 6px; cursor: pointer; background: #3c4043; color: #fff; font-size: 14px; }
+    button.active { background: #1a73e8; }
+    button.danger { background: #ea4335; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>Room: <strong id="roomTitle">{{ room_id }}</strong></div>
+    <button onclick="copyRoomId()">Copy Room ID</button>
+  </header>
+
+  <div class="main">
+    <div class="videos" id="videoGrid">
+      <div class="video-card">
+        <video id="localVideo" autoplay playsinline muted></video>
+        <div class="video-label">You</div>
+      </div>
+    </div>
+
+    <div class="chat-panel">
+      <div class="chat-header">In-Call Chat</div>
+      <div class="chat-messages" id="chatMessages"></div>
+      <form class="chat-input" id="chatForm">
+        <input id="chatInput" placeholder="Send a message..." autocomplete="off" />
+        <button type="submit" class="active">Send</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="micBtn" onclick="toggleMic()">Mute Mic</button>
+    <button id="camBtn" onclick="toggleCam()">Turn Off Cam</button>
+    <button id="screenBtn" onclick="toggleScreenShare()">Share Screen</button>
+    <button class="danger" onclick="leaveCall()">Leave</button>
+  </div>
+
+  <script>
+    const roomId = "{{ room_id }}";
+    const token = localStorage.getItem("access_token");
+    if (!token) window.location.href = "/login/";
+
+    const ICE_SERVERS = {
+      iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+    };
+
+    let ws = null;
+    let localStream = null;
+    let screenStream = null;
+    const peers = {}; // peer_id -> { pc, name, pendingCandidates }
+
+    function addChatLine(text, isSystem = false) {
+      const box = document.getElementById("chatMessages");
+      const div = document.createElement("div");
+      div.className = isSystem ? "chat-msg chat-system" : "chat-msg";
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function copyRoomId() {
+      navigator.clipboard.writeText(roomId);
+      addChatLine("Room ID copied!", true);
+    }
+
+    async function initMedia() {
+      try {
+        localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      } catch (err) {
+        // Fallback if camera is busy or missing (e.g. testing 2 tabs on one PC)
+        try {
+          localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          addChatLine("Camera unavailable — joined with audio only.", true);
+        } catch {
+          localStream = new MediaStream();
+          addChatLine("No camera/mic found — joined in view-only mode.", true);
+        }
+      }
+      document.getElementById("localVideo").srcObject = localStream;
+    }
+
+    function createRemoteVideo(peerId, name) {
+      let card = document.getElementById(`card-${peerId}`);
+      if (card) return document.getElementById(`video-${peerId}`);
+
+      card = document.createElement("div");
+      card.className = "video-card";
+      card.id = `card-${peerId}`;
+
+      const video = document.createElement("video");
+      video.id = `video-${peerId}`;
+      video.autoplay = true;
+      video.playsInline = true;
+
+      const label = document.createElement("div");
+      label.className = "video-label";
+      label.textContent = name || peerId;
+
+      card.append(video, label);
+      document.getElementById("videoGrid").appendChild(card);
+      return video;
+    }
+
+    function removePeer(peerId) {
+      if (peers[peerId]) {
+        peers[peerId].pc.close();
+        delete peers[peerId];
+      }
+      const card = document.getElementById(`card-${peerId}`);
+      if (card) card.remove();
+    }
+
+    function createPeerConnection(peerId, name, isInitiator) {
+      if (peers[peerId]) return peers[peerId].pc;
+
+      const pc = new RTCPeerConnection(ICE_SERVERS);
+      peers[peerId] = { pc, name, pendingCandidates: [] };
+
+      // Attach local camera/mic tracks
+      localStream.getTracks().forEach((track) => {
+        pc.addTrack(track, localStream);
+      });
+
+      // Allow receiving video/audio even if this peer joined without a camera/mic
+      if (localStream.getVideoTracks().length === 0) {
+        pc.addTransceiver("video", { direction: "recvonly" });
+      }
+      if (localStream.getAudioTracks().length === 0) {
+        pc.addTransceiver("audio", { direction: "recvonly" });
+      }
+
+      // Display remote user's video/audio when received
+      pc.ontrack = (event) => {
+        const videoEl = createRemoteVideo(peerId, name);
+        if (!videoEl.srcObject) {
+          videoEl.srcObject = event.streams[0] || new MediaStream();
+        }
+        if (!event.streams[0]) {
+          videoEl.srcObject.addTrack(event.track);
+        }
+      };
+
+      // Send network paths (ICE candidates) to that specific peer
+      pc.onicecandidate = (event) => {
+        if (event.candidate) {
+          ws.send(JSON.stringify({
+            type: "ice-candidate",
+            target_peer_id: peerId,
+            candidate: event.candidate,
+          }));
+        }
+      };
+
+      if (isInitiator) {
+        pc.onnegotiationneeded = async () => {
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          ws.send(JSON.stringify({
+            type: "offer",
+            target_peer_id: peerId,
+            sdp: pc.localDescription,
+          }));
+        };
+      }
+
+      return pc;
+    }
+
+    async function flushCandidates(peerId) {
+      const peer = peers[peerId];
+      if (!peer) return;
+      while (peer.pendingCandidates.length > 0) {
+        const c = peer.pendingCandidates.shift();
+        await peer.pc.addIceCandidate(c);
+      }
+    }
+
+    function connectWebSocket() {
+      const protocol = location.protocol === "https:" ? "wss" : "ws";
+      ws = new WebSocket(
+        `${protocol}://${location.host}/ws/meeting/${roomId}/?token=${encodeURIComponent(token)}`
+      );
+
+      ws.onmessage = async (event) => {
+        const data = JSON.parse(event.data);
+
+        if (data.type === "room_joined") {
+          addChatLine(`Connected! (${data.participants.length} others in room)`, true);
+          for (const p of data.participants) {
+            createPeerConnection(p.peer_id, p.name, true);
+          }
+        } else if (data.type === "user_joined") {
+          addChatLine(data.message, true);
+        } else if (data.type === "user_left") {
+          addChatLine(data.message, true);
+          removePeer(data.peer_id);
+        } else if (data.type === "chat") {
+          addChatLine(`${data.sender_name}: ${data.message}`);
+        } else if (data.type === "offer") {
+          const pc = createPeerConnection(data.sender_peer_id, data.sender_name, false);
+          await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+          await flushCandidates(data.sender_peer_id);
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          ws.send(JSON.stringify({
+            type: "answer",
+            target_peer_id: data.sender_peer_id,
+            sdp: pc.localDescription,
+          }));
+        } else if (data.type === "answer") {
+          const peer = peers[data.sender_peer_id];
+          if (peer) {
+            await peer.pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+            await flushCandidates(data.sender_peer_id);
+          }
+        } else if (data.type === "ice-candidate") {
+          const peer = peers[data.sender_peer_id];
+          if (!peer) return;
+          const candidate = new RTCIceCandidate(data.candidate);
+          if (peer.pc.remoteDescription) {
+            await peer.pc.addIceCandidate(candidate);
+          } else {
+            peer.pendingCandidates.push(candidate);
+          }
+        }
+      };
+
+      ws.onclose = (e) => {
+        if (e.code === 4001) {
+          localStorage.clear();
+          window.location.href = "/login/";
+        } else if (e.code === 4004) {
+          alert("Meeting not found or has ended.");
+          window.location.href = "/";
+        }
+      };
+    }
+
+    // Controls
+    function toggleMic() {
+      const track = localStream.getAudioTracks()[0];
+      if (!track) return;
+      track.enabled = !track.enabled;
+      document.getElementById("micBtn").textContent = track.enabled ? "Mute Mic" : "Unmute Mic";
+    }
+
+    function toggleCam() {
+      const track = localStream.getVideoTracks()[0];
+      if (!track) return;
+      track.enabled = !track.enabled;
+      document.getElementById("camBtn").textContent = track.enabled ? "Turn Off Cam" : "Turn On Cam";
+    }
+
+    async function toggleScreenShare() {
+      const btn = document.getElementById("screenBtn");
+      if (screenStream) {
+        stopScreenShare();
+        return;
+      }
+
+      screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      const screenTrack = screenStream.getVideoTracks()[0];
+      replaceVideoTrack(screenTrack);
+      document.getElementById("localVideo").srcObject = screenStream;
+      btn.textContent = "Stop Share";
+      btn.classList.add("active");
+
+      screenTrack.onended = stopScreenShare;
+    }
+
+    function stopScreenShare() {
+      if (!screenStream) return;
+      screenStream.getTracks().forEach((t) => t.stop());
+      screenStream = null;
+      const camTrack = localStream.getVideoTracks()[0];
+      if (camTrack) replaceVideoTrack(camTrack);
+      document.getElementById("localVideo").srcObject = localStream;
+      const btn = document.getElementById("screenBtn");
+      btn.textContent = "Share Screen";
+      btn.classList.remove("active");
+    }
+
+    function replaceVideoTrack(newTrack) {
+      Object.values(peers).forEach(({ pc }) => {
+        const sender = pc.getSenders().find((s) => s.track && s.track.kind === "video");
+        if (sender) sender.replaceTrack(newTrack);
+      });
+    }
+
+    function leaveCall() {
+      if (ws) ws.close();
+      if (localStream) localStream.getTracks().forEach((t) => t.stop());
+      if (screenStream) screenStream.getTracks().forEach((t) => t.stop());
+      window.location.href = "/";
+    }
+
+    document.getElementById("chatForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("chatInput");
+      const message = input.value.trim();
+      if (!message || !ws || ws.readyState !== WebSocket.OPEN) return;
+      ws.send(JSON.stringify({ type: "chat", message }));
+      input.value = "";
+    });
+
+    async function start() {
+      await initMedia();
+      connectWebSocket();
+    }
+    start();
+  </script>
+</body>
+</html>
