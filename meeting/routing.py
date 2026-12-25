@@ -3,5 +3,6 @@ from .consumers import MeetingConsumer
 
 websocket_urlpatterns = [
 
-    re_path(r"ws/meeting/(?P<room_id>\w+)/$",MeetingConsumer.as_asgi()),
+        re_path(r"ws/meeting/(?P<room_id>[\w-]+)/$", MeetingConsumer.as_asgi()),
+
 ]
