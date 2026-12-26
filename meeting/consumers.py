@@ -21,8 +21,8 @@ class MeetingConsumer(AsyncWebsocketConsumer):
             await self.close(code=4001)
             return
 
-        meeting_exists = await self.is_meeting_active(self.room_id)
-        if not meeting_exists:
+        host_id = await self.get_active_meeting_host_id(self.room_id)
+        if host_id is None:
             await self.close(code=4004)
             return
 
@@ -35,7 +35,7 @@ class MeetingConsumer(AsyncWebsocketConsumer):
 
         display_name = self.user.first_name or self.user.email
 
-        # 1. Room mein pehle se मौजूद peers ki list nikalo
+        # 1. Get peers already in the room
         room_peers = ACTIVE_ROOMS.setdefault(self.room_id, {})
         existing_peers = [
             {
@@ -43,23 +43,28 @@ class MeetingConsumer(AsyncWebsocketConsumer):
                 "user_id": peer["user_id"],
                 "email": peer["email"],
                 "name": peer["name"],
+                "mic_on": peer["mic_on"],
+                "cam_on": peer["cam_on"],
             }
             for peer in room_peers.values()
         ]
 
-        # 2. Naye user ko uska peer_id + existing participants bhejo
+        # 2. Send peer_id, host status, and existing participants to new client
         await self.send(text_data=json.dumps({
             "type": "room_joined",
             "your_peer_id": self.peer_id,
+            "is_host": self.user.id == host_id,
             "participants": existing_peers,
         }))
 
-        # 3. Khud ko room me register karo
+        # 3. Register ourselves in the room
         room_peers[self.peer_id] = {
             "peer_id": self.peer_id,
             "user_id": self.user.id,
             "email": self.user.email,
             "name": display_name,
+            "mic_on": True,
+            "cam_on": True,
             "channel_name": self.channel_name,
         }
 
@@ -122,6 +127,12 @@ class MeetingConsumer(AsyncWebsocketConsumer):
         data["sender_email"] = self.user.email
         data["sender_name"] = self.user.first_name or self.user.email
 
+        if data.get("type") == "media_state":
+            peer = ACTIVE_ROOMS.get(self.room_id, {}).get(self.peer_id)
+            if peer:
+                peer["mic_on"] = bool(data.get("mic_on", True))
+                peer["cam_on"] = bool(data.get("cam_on", True))
+
         target_peer_id = data.get("target_peer_id")
 
         # Targeted WebRTC signal -> sirf ek target peer ko bhejo
@@ -174,5 +185,6 @@ class MeetingConsumer(AsyncWebsocketConsumer):
             pass
 
     @database_sync_to_async
-    def is_meeting_active(self, room_id):
-        return Meeting.objects.filter(room_id=room_id, is_active=True).exists()
+    def get_active_meeting_host_id(self, room_id):
+        meeting = Meeting.objects.filter(room_id=room_id, is_active=True).first()
+        return meeting.host_id if meeting else None

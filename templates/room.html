@@ -143,7 +143,10 @@
 
 <body>
   <header>
-    <div>Room: <strong id="roomTitle">{{ room_id }}</strong></div>
+    <div>
+      Room: <strong id="roomTitle">{{ room_id }}</strong>
+      • <span id="participantCount">1 in call</span>
+    </div>
     <button onclick="copyRoomId()">Copy Room ID</button>
   </header>
 
@@ -170,6 +173,7 @@
     <button id="camBtn" onclick="toggleCam()">Turn Off Cam</button>
     <button id="screenBtn" onclick="toggleScreenShare()">Share Screen</button>
     <button class="danger" onclick="leaveCall()">Leave</button>
+    <button id="endBtn" class="danger" style="display: none;" onclick="endMeeting()">End Meeting</button>
   </div>
 
   <script>
@@ -184,7 +188,40 @@
     let ws = null;
     let localStream = null;
     let screenStream = null;
-    const peers = {}; // peer_id -> { pc, name, pendingCandidates }
+    const peers = {}; // peer_id -> { pc, name, mic_on, cam_on, pendingCandidates }
+
+    function updateParticipantCount() {
+      const total = Object.keys(peers).length + 1;
+      document.getElementById("participantCount").textContent = `${total} in call`;
+    }
+
+    function updatePeerLabel(peerId, name, micOn = true, camOn = true) {
+      const label = document.querySelector(`#card-${peerId} .video-label`);
+      if (!label) return;
+      const badges = [];
+      if (!micOn) badges.push("Muted");
+      if (!camOn) badges.push("Cam Off");
+      label.textContent = badges.length ? `${name} (${badges.join(", ")})` : name;
+    }
+
+    function sendMediaState() {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      const micTrack = localStream.getAudioTracks()[0];
+      const camTrack = localStream.getVideoTracks()[0];
+      ws.send(JSON.stringify({
+        type: "media_state",
+        mic_on: micTrack ? micTrack.enabled : false,
+        cam_on: camTrack ? camTrack.enabled : false,
+      }));
+    }
+
+    async function endMeeting() {
+      await fetch(`/api/meetings/${roomId}/end/`, {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${token}` },
+      });
+      leaveCall();
+    }
 
     function addChatLine(text, isSystem = false) {
       const box = document.getElementById("chatMessages");
@@ -252,13 +289,21 @@
       }
       const card = document.getElementById(`card-${peerId}`);
       if (card) card.remove();
+      updateParticipantCount();
     }
 
-    function createPeerConnection(peerId, name, isInitiator) {
+    function createPeerConnection(peerId, name, isInitiator, initialState = { mic_on: true, cam_on: true }) {
       if (peers[peerId]) return peers[peerId].pc;
 
       const pc = new RTCPeerConnection(ICE_SERVERS);
-      peers[peerId] = { pc, name, pendingCandidates: [] };
+      peers[peerId] = {
+        pc,
+        name,
+        mic_on: initialState.mic_on ?? true,
+        cam_on: initialState.cam_on ?? true,
+        pendingCandidates: [],
+      };
+      updateParticipantCount();
 
       // Attach local camera/mic tracks
       localStream.getTracks().forEach((track) => {
@@ -282,6 +327,8 @@
         if (!event.streams[0]) {
           videoEl.srcObject.addTrack(event.track);
         }
+        const pState = peers[peerId] || {};
+        updatePeerLabel(peerId, name, pState.mic_on ?? true, pState.cam_on ?? true);
       };
 
       // Send network paths (ICE candidates) to that specific peer
@@ -330,9 +377,17 @@
 
         if (data.type === "room_joined") {
           addChatLine(`Connected! (${data.participants.length} others in room)`, true);
-          for (const p of data.participants) {
-            createPeerConnection(p.peer_id, p.name, true);
+          if (data.is_host) {
+            document.getElementById("endBtn").style.display = "inline-block";
           }
+          for (const p of data.participants) {
+            createPeerConnection(p.peer_id, p.name, true, {
+              mic_on: p.mic_on,
+              cam_on: p.cam_on,
+            });
+          }
+          updateParticipantCount();
+          sendMediaState();
         } else if (data.type === "user_joined") {
           addChatLine(data.message, true);
         } else if (data.type === "user_left") {
@@ -340,6 +395,15 @@
           removePeer(data.peer_id);
         } else if (data.type === "chat") {
           addChatLine(`${data.sender_name}: ${data.message}`);
+        } else if (data.type === "media_state") {
+          if (peers[data.sender_peer_id]) {
+            peers[data.sender_peer_id].mic_on = data.mic_on;
+            peers[data.sender_peer_id].cam_on = data.cam_on;
+          }
+          updatePeerLabel(data.sender_peer_id, data.sender_name, data.mic_on, data.cam_on);
+        } else if (data.type === "meeting_ended") {
+          alert(data.message);
+          leaveCall();
         } else if (data.type === "offer") {
           const pc = createPeerConnection(data.sender_peer_id, data.sender_name, false);
           await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
@@ -386,6 +450,7 @@
       if (!track) return;
       track.enabled = !track.enabled;
       document.getElementById("micBtn").textContent = track.enabled ? "Mute Mic" : "Unmute Mic";
+      sendMediaState();
     }
 
     function toggleCam() {
@@ -393,6 +458,7 @@
       if (!track) return;
       track.enabled = !track.enabled;
       document.getElementById("camBtn").textContent = track.enabled ? "Turn Off Cam" : "Turn On Cam";
+      sendMediaState();
     }
 
     async function toggleScreenShare() {
