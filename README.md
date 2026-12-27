@@ -119,3 +119,7 @@ Before deploying to a public/production server, update `config/settings.py`:
 - Set `DEBUG = False`
 - Replace `SECRET_KEY` with a secure secret loaded from an environment variable
 - Configure `ALLOWED_HOSTS` with your actual domain or server IP
+
+
+pip freeze > requirements.txt
+pip install -r requirements.txt
