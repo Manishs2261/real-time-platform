@@ -50,37 +50,25 @@
     <div id="meetingList">Loading...</div>
   </div>
 
+  
+
+  <script src="/static/js/auth.js"></script>
   <script>
-    const token = localStorage.getItem("access_token");
-    if (!token) {
-      window.location.href = "/login/";
-    }
 
-    function authHeaders() {
-      return {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${token}`,
-      };
-    }
-
-    function logout() {
-      localStorage.clear();
-      window.location.href = "/login/";
-    }
-
-    async function loadProfile() {
-      const res = await fetch("/api/account/profile/", { headers: authHeaders() });
-      if (res.status === 401) {
+      if (!getAccessToken()) {
         logout();
-        return;
       }
+  
+    async function loadProfile() {
+      const res = await fetchWithAuth("/api/account/profile/");
+      if (!res.ok) return;
       const data = await res.json();
       document.getElementById("userInfo").textContent =
         `Signed in as ${data.first_name || data.email} (${data.email})`;
     }
 
     async function loadMeetings() {
-      const res = await fetch("/api/meetings/list/", { headers: authHeaders() });
+      const res = await fetchWithAuth("/api/meetings/list/",);
       if (!res.ok) return;
       const meetings = await res.json();
 
@@ -129,9 +117,8 @@
       const title = input.value.trim();
       if (!title) return;
 
-      const res = await fetch("/api/meetings/create/", {
+      const res = await fetchWithAuth("/api/meetings/create/", {
         method: "POST",
-        headers: authHeaders(),
         body: JSON.stringify({ title }),
       });
 
@@ -147,7 +134,7 @@
       const roomId = document.getElementById("joinRoomId").value.trim();
       if (!roomId) return;
 
-      const res = await fetch(`/api/meetings/${roomId}/`, { headers: authHeaders() });
+      const res = await fetchWithAuth(`/api/meetings/${roomId}/`,);
       if (res.ok) {
         window.location.href = `/room/${roomId}/`;
       } else {
@@ -156,9 +143,8 @@
     }
 
     async function endMeeting(roomId) {
-      const res = await fetch(`/api/meetings/${roomId}/end/`, {
+      const res = await fetchWithAuth(`/api/meetings/${roomId}/end/`, {
         method: "POST",
-        headers: authHeaders(),
       });
       if (res.ok) {
         loadMeetings();

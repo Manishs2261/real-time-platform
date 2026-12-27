@@ -176,10 +176,12 @@
     <button id="endBtn" class="danger" style="display: none;" onclick="endMeeting()">End Meeting</button>
   </div>
 
+  <script src="/static/js/auth.js"></script>
   <script>
     const roomId = "{{ room_id }}";
-    const token = localStorage.getItem("access_token");
-    if (!token) window.location.href = "/login/";
+
+    if (!getAccessToken()) logout();
+    let authRetried = false;
 
     const ICE_SERVERS = {
       iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
@@ -216,9 +218,8 @@
     }
 
     async function endMeeting() {
-      await fetch(`/api/meetings/${roomId}/end/`, {
+      await fetchWithAuth(`/api/meetings/${roomId}/end/`, {
         method: "POST",
-        headers: { "Authorization": `Bearer ${token}` },
       });
       leaveCall();
     }
@@ -367,9 +368,10 @@
     }
 
     function connectWebSocket() {
+        const currentToken = getAccessToken();
       const protocol = location.protocol === "https:" ? "wss" : "ws";
       ws = new WebSocket(
-        `${protocol}://${location.host}/ws/meeting/${roomId}/?token=${encodeURIComponent(token)}`
+        `${protocol}://${location.host}/ws/meeting/${roomId}/?token=${encodeURIComponent(currentToken)}`
       );
 
       ws.onmessage = async (event) => {
@@ -433,15 +435,22 @@
         }
       };
 
-      ws.onclose = (e) => {
-        if (e.code === 4001) {
-          localStorage.clear();
-          window.location.href = "/login/";
-        } else if (e.code === 4004) {
-          alert("Meeting not found or has ended.");
-          window.location.href = "/";
+       ws.onclose = async (e) => {
+    if (e.code === 4001) {
+      if (!authRetried) {
+        authRetried = true;
+        const newToken = await refreshAccessToken();
+        if (newToken) {
+          connectWebSocket();
+          return;
         }
-      };
+      }
+      logout();
+    } else if (e.code === 4004) {
+      alert("Meeting not found or has ended.");
+      window.location.href = "/";
+    }
+  };
     }
 
     // Controls
