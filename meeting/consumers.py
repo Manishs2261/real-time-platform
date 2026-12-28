@@ -45,6 +45,7 @@ class MeetingConsumer(AsyncWebsocketConsumer):
                 "name": peer["name"],
                 "mic_on": peer["mic_on"],
                 "cam_on": peer["cam_on"],
+                "hand_raised": peer["hand_raised"],
             }
             for peer in room_peers.values()
         ]
@@ -65,6 +66,7 @@ class MeetingConsumer(AsyncWebsocketConsumer):
             "name": display_name,
             "mic_on": True,
             "cam_on": True,
+            "hand_raised": False,
             "channel_name": self.channel_name,
         }
 
@@ -132,6 +134,10 @@ class MeetingConsumer(AsyncWebsocketConsumer):
             if peer:
                 peer["mic_on"] = bool(data.get("mic_on", True))
                 peer["cam_on"] = bool(data.get("cam_on", True))
+        elif data.get("type") == "hand_state":
+            peer = ACTIVE_ROOMS.get(self.room_id, {}).get(self.peer_id)
+            if peer:
+                peer["hand_raised"] = bool(data.get("hand_raised", False))
 
         target_peer_id = data.get("target_peer_id")
 
