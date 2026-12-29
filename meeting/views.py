@@ -15,6 +15,10 @@ from .models import Meeting
 from .serializers import MeetingSerializer
 from  rest_framework.generics import ListAPIView
 
+import uuid
+from django.conf import settings
+from livekit import api as livekit_api
+
 
 
 class CreateMeetingView(generics.CreateAPIView):
@@ -78,3 +82,39 @@ class EndMeetingView(APIView):
         )
 
         return Response({"detail": "Meeting ended."}, status=status.HTTP_200_OK)    
+
+
+class LiveKitTokenView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, room_id):
+        meeting = get_object_or_404(Meeting, room_id=room_id, is_active=True)
+        display_name = request.user.first_name or request.user.email
+        participant_identity = f"{request.user.id}-{uuid.uuid4().hex[:6]}"
+
+        token = (
+            livekit_api.AccessToken(
+                settings.LIVEKIT_API_KEY,
+                settings.LIVEKIT_API_SECRET,
+            )
+            .with_identity(participant_identity)
+            .with_name(display_name)
+            .with_grants(
+                livekit_api.VideoGrants(
+                    room_join=True,
+                    room=meeting.room_id,
+                    can_publish=True,
+                    can_subscribe=True,
+                )
+            )
+        )
+
+        return Response(
+            {
+                "token": token.to_jwt(),
+                "url": settings.LIVEKIT_URL,
+                "room_id": meeting.room_id,
+                "is_host": meeting.host_id == request.user.id,
+            },
+            status=status.HTTP_200_OK,
+        )

@@ -14,6 +14,7 @@
       --text: #f1f3f4;
       --muted: #9aa0a6;
       --blue: #1a73e8;
+      --green: #34a853;
       --red: #ea4335;
       --amber: #fbbc04;
     }
@@ -28,8 +29,6 @@
       flex-direction: column;
       overflow: hidden;
     }
-
-    /* Toast Notification */
     .toast {
       position: fixed;
       top: 16px;
@@ -46,8 +45,6 @@
       max-width: 90vw;
       text-align: center;
     }
-
-    /* Pre-Join Lobby */
     .prejoin {
       flex: 1;
       display: flex;
@@ -94,7 +91,6 @@
     .prejoin-info p { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
     .prejoin-actions { display: flex; flex-direction: column; gap: 10px; }
 
-    /* Call View */
     .call-view {
       display: none;
       flex: 1;
@@ -127,50 +123,100 @@
       font-size: 12px;
       color: var(--muted);
     }
-
     .main {
       flex: 1;
+      min-height: 0;
       display: flex;
       overflow: hidden;
       position: relative;
     }
     .videos {
       flex: 1;
+      min-width: 0;
+      min-height: 0;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-auto-rows: max-content;
       gap: 12px;
       padding: 14px;
       overflow-y: auto;
-      align-content: center;
-      justify-items: center;
+      align-content: start;
+      justify-items: stretch;
     }
+    .videos.cols-1 {
+      grid-template-columns: minmax(0, 760px);
+      justify-content: center;
+      align-content: center;
+    }
+    .videos.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .videos.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .videos.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
     .video-card {
       position: relative;
       width: 100%;
-      max-width: 640px;
+      min-width: 0;
+      min-height: 0;
       background: var(--card);
-      border: 1px solid var(--border);
+      border: 2px solid var(--border);
       border-radius: 12px;
       overflow: hidden;
       aspect-ratio: 16 / 9;
       display: flex;
       align-items: center;
       justify-content: center;
+      transition: border-color 0.2s;
+    }
+    .video-card.speaking {
+      border-color: var(--green);
+      box-shadow: 0 0 0 1px var(--green);
+    }
+    .video-card.screen-share {
+      border-color: var(--blue);
+    }
+    .videos.cols-2 .video-card.screen-share,
+    .videos.cols-3 .video-card.screen-share,
+    .videos.cols-4 .video-card.screen-share {
+      grid-column: span 2;
+    }
+    .video-card.overflow-card {
+      cursor: pointer;
+      flex-direction: column;
+      gap: 8px;
+      background: #1d222b;
+      border-style: dashed;
+    }
+    .video-card.overflow-card:hover {
+      border-color: var(--blue);
+    }
+    .overflow-count {
+      font-size: 22px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .overflow-sub {
+      font-size: 12px;
+      color: var(--muted);
     }
     .video-card video {
       width: 100%;
       height: 100%;
       object-fit: cover;
     }
+    .video-card.screen-share video {
+      object-fit: contain;
+      background: #000;
+    }
     .video-card video.mirrored { transform: scaleX(-1); }
     .avatar-circle {
       position: absolute;
-      width: 68px;
-      height: 68px;
+      z-index: 2;
+      width: 64px;
+      height: 64px;
       border-radius: 50%;
       background: var(--blue);
       color: #fff;
-      font-size: 24px;
+      font-size: 22px;
       font-weight: 600;
       display: none;
       align-items: center;
@@ -180,9 +226,10 @@
     }
     .video-label {
       position: absolute;
+      z-index: 3;
       bottom: 8px;
       left: 10px;
-      background: rgba(0, 0, 0, 0.7);
+      background: rgba(0, 0, 0, 0.72);
       padding: 4px 10px;
       border-radius: 6px;
       font-size: 12px;
@@ -191,9 +238,26 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .priority-badge {
+      position: absolute;
+      z-index: 3;
+      top: 8px;
+      left: 10px;
+      background: rgba(26, 115, 232, 0.9);
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      display: none;
+    }
+    .video-card.screen-share .priority-badge,
+    .video-card.pinned .priority-badge {
+      display: inline-block;
+    }
 
-    /* Collapsible Chat Drawer */
-    .chat-panel {
+    /* Side Drawer (Chat + People) */
+    .side-panel {
       width: 340px;
       background: var(--surface);
       border-left: 1px solid var(--border);
@@ -201,8 +265,8 @@
       flex-direction: column;
       flex-shrink: 0;
     }
-    .chat-panel.open { display: flex; }
-    .chat-header {
+    .side-panel.open { display: flex; }
+    .panel-header {
       padding: 12px 16px;
       font-weight: 600;
       border-bottom: 1px solid var(--border);
@@ -234,13 +298,17 @@
       font-size: 12px;
       padding: 2px 4px;
     }
-    .chat-input {
+    .chat-input, .people-search-wrap {
       display: flex;
       border-top: 1px solid var(--border);
       padding: 10px;
       gap: 8px;
     }
-    .chat-input input {
+    .people-search-wrap {
+      border-top: none;
+      border-bottom: 1px solid var(--border);
+    }
+    .chat-input input, .people-search-wrap input {
       flex: 1;
       padding: 9px 12px;
       border-radius: 8px;
@@ -248,9 +316,66 @@
       background: var(--bg);
       color: var(--text);
       outline: none;
+      font-size: 13px;
+    }
+    .people-list {
+      flex: 1;
+      padding: 8px 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .person-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      background: var(--card);
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .person-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .person-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--blue);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .person-info {
+      min-width: 0;
+    }
+    .person-name {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .person-meta {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .pin-btn {
+      padding: 5px 10px;
+      font-size: 11px;
+      flex-shrink: 0;
     }
 
-    /* Controls Bar */
     .controls {
       padding: 10px 12px;
       background: var(--surface);
@@ -275,7 +400,6 @@
       align-items: center;
       gap: 6px;
       transition: background 0.15s;
-      position: relative;
     }
     button:hover { filter: brightness(1.12); }
     button.btn-primary { background: var(--blue); color: #fff; justify-content: center; }
@@ -290,29 +414,24 @@
       border-radius: 999px;
       display: none;
     }
-
-    /* Mobile Responsive */
     @media (max-width: 768px) {
-      .prejoin-box {
-        grid-template-columns: 1fr;
-        padding: 16px;
-      }
-      .videos {
-        grid-template-columns: 1fr;
+      .prejoin-box { grid-template-columns: 1fr; padding: 16px; }
+      .videos,
+      .videos.cols-2,
+      .videos.cols-3,
+      .videos.cols-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         padding: 10px;
-        align-content: start;
+        gap: 8px;
       }
-      .chat-panel {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        z-index: 20;
-        border-left: none;
+      .videos.cols-1 { grid-template-columns: minmax(0, 1fr); }
+      .videos.cols-2 .video-card.screen-share,
+      .videos.cols-3 .video-card.screen-share,
+      .videos.cols-4 .video-card.screen-share {
+        grid-column: span 2;
       }
-      button {
-        padding: 9px 12px;
-        font-size: 12px;
-      }
+      .side-panel { position: absolute; inset: 0; width: 100%; z-index: 20; border-left: none; }
+      button { padding: 9px 12px; font-size: 12px; }
     }
   </style>
 </head>
@@ -326,16 +445,15 @@
         <video id="previewVideo" autoplay playsinline muted></video>
         <div id="previewAvatar" class="avatar-circle">You</div>
         <div class="preview-controls">
-          <button id="preMicBtn" onclick="toggleMic()">Mic On</button>
-          <button id="preCamBtn" onclick="toggleCam()">Cam On</button>
+          <button id="preMicBtn" onclick="toggleMic()">Mic Off</button>
+          <button id="preCamBtn" onclick="toggleCam()">Cam Off</button>
         </div>
       </div>
-
       <div class="prejoin-info">
         <h2>Ready to join?</h2>
-        <p>Room ID: <strong style="color: #fff;">{{ room_id }}</strong></p>
+        <p>Room ID: <strong style="color: #fff;">{{ room_id }}</strong> (LiveKit SFU)</p>
         <div class="prejoin-actions">
-          <button class="btn-primary" onclick="joinCall()">Join Now</button>
+          <button id="joinBtn" class="btn-primary" onclick="joinCall()">Join Now</button>
           <button class="btn-subtle" onclick="cancelJoin()">Back to Dashboard</button>
         </div>
       </div>
@@ -353,16 +471,30 @@
     </header>
 
     <div class="main">
-      <div class="videos" id="videoGrid">
-        <div class="video-card" id="card-local">
+      <div class="videos cols-1" id="videoGrid">
+        <div class="video-card" id="card-local" data-identity="local" data-kind="camera">
+          <span class="priority-badge" id="badge-local">Pinned</span>
           <video id="localVideo" class="mirrored" autoplay playsinline muted></video>
           <div id="localAvatar" class="avatar-circle">You</div>
           <div class="video-label" id="localLabel">You</div>
         </div>
       </div>
 
-      <div class="chat-panel" id="chatPanel">
-        <div class="chat-header">
+      <!-- People Drawer -->
+      <div class="side-panel" id="peoplePanel">
+        <div class="panel-header">
+          <span>Participants (<span id="peopleDrawerCount">1</span>)</span>
+          <button style="padding: 4px 10px;" onclick="togglePeople()">Close</button>
+        </div>
+        <div class="people-search-wrap">
+          <input id="peopleSearch" placeholder="Search people..." oninput="renderPeopleList()" />
+        </div>
+        <div class="people-list" id="peopleList"></div>
+      </div>
+
+      <!-- Chat Drawer -->
+      <div class="side-panel" id="chatPanel">
+        <div class="panel-header">
           <span>In-Call Chat</span>
           <button style="padding: 4px 10px;" onclick="toggleChat()">Close</button>
         </div>
@@ -375,10 +507,11 @@
     </div>
 
     <div class="controls">
-      <button id="micBtn" onclick="toggleMic()">Mic On</button>
-      <button id="camBtn" onclick="toggleCam()">Cam On</button>
+      <button id="micBtn" onclick="toggleMic()">Mic Off</button>
+      <button id="camBtn" onclick="toggleCam()">Cam Off</button>
       <button id="handBtn" onclick="toggleHand()">Raise Hand</button>
       <button id="screenBtn" onclick="toggleScreenShare()">Share Screen</button>
+      <button id="peopleBtn" onclick="togglePeople()">People (<span id="peopleBtnCount">1</span>)</button>
       <button id="chatBtn" onclick="toggleChat()">
         Chat <span id="chatBadge" class="badge-count">0</span>
       </button>
@@ -388,24 +521,30 @@
   </div>
 
   <script src="/static/js/auth.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
   <script>
+    const { Room, RoomEvent, Track } = window.LivekitClient;
     const roomId = "{{ room_id }}";
     if (!getAccessToken()) logout();
 
-    const ICE_SERVERS = {
-      iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
-    };
-
     let ws = null;
     let authRetried = false;
-    let localStream = new MediaStream();
-    let screenStream = null;
+    let livekitRoom = null;
+    let previewStream = new MediaStream();
+    let inCall = false;
     let micEnabled = false;
     let camEnabled = false;
+    let screenSharing = false;
     let handRaised = false;
     let chatOpen = false;
+    let peopleOpen = false;
     let unreadCount = 0;
-    const peers = {}; // peer_id -> { pc, name, mic_on, cam_on, hand_raised, pendingCandidates }
+    let pinnedIdentity = null;
+
+    const raisedHandsByName = {};
+    const speakingIds = new Set();
+    const lastActiveAt = { local: Date.now() };
+    const joinedAt = { local: Date.now() };
 
     function showToast(msg) {
       const el = document.getElementById("toast");
@@ -417,6 +556,109 @@
 
     function getInitials(name) {
       return (name || "U").trim().slice(0, 2).toUpperCase();
+    }
+
+    function getMaxVisibleTiles() {
+      return window.innerWidth <= 768 ? 4 : 8;
+    }
+
+    function getCardScore(card) {
+      const kind = card.dataset.kind;
+      const id = card.dataset.identity;
+
+      // 1. Screen Share always gets highest priority
+      if (kind === "screen") return 1_000_000_000_000_000;
+
+      // 2. Pinned participant
+      if (pinnedIdentity && id === pinnedIdentity) return 500_000_000_000_000;
+
+      // 3. Currently speaking or mic ON (latest mic-on / active speaker comes first)
+      if (id === "local") {
+        if (speakingIds.has("local")) return 200_000_000_000_000 + (lastActiveAt.local || 0);
+        if (micEnabled) return 100_000_000_000_000 + (lastActiveAt.local || 0);
+        if (camEnabled) return 20_000_000_000_000;
+        return 10_000_000_000_000; // Always keep "You" visible ahead of muted/cam-off idle crowd
+      }
+
+      const p = livekitRoom ? livekitRoom.remoteParticipants.get(id) : null;
+      if (!p) return 0;
+
+      const activity = lastActiveAt[id] || joinedAt[id] || 0;
+      if (speakingIds.has(id)) return 200_000_000_000_000 + activity;
+      if (p.isMicrophoneEnabled) return 100_000_000_000_000 + activity;
+      if (p.isCameraEnabled) return 15_000_000_000_000 + activity;
+      return activity;
+    }
+
+    function refreshGridAndPeople() {
+      const grid = document.getElementById("videoGrid");
+      const oldOverflow = document.getElementById("overflowCard");
+      if (oldOverflow) oldOverflow.remove();
+
+      const cards = Array.from(grid.children).filter((el) => el.id !== "overflowCard");
+
+      // Sort cards by priority: Screen Share -> Pinned -> Speaking/Mic ON -> Cam ON -> Others
+      cards.sort((a, b) => getCardScore(b) - getCardScore(a));
+      cards.forEach((c) => grid.appendChild(c));
+
+      const maxTiles = getMaxVisibleTiles();
+      const hasOverflow = cards.length > maxTiles;
+      const visibleSlots = hasOverflow ? maxTiles - 1 : maxTiles;
+
+      cards.forEach((card, idx) => {
+        const id = card.dataset.identity;
+        const isLocal = id === "local" && card.dataset.kind === "camera";
+        const isScreen = card.dataset.kind === "screen";
+        const isPinned = pinnedIdentity && id === pinnedIdentity;
+
+        card.classList.toggle("pinned", Boolean(isPinned));
+        card.classList.toggle("speaking", speakingIds.has(id) && !isScreen);
+
+        const badge = card.querySelector(".priority-badge");
+        if (badge) {
+          badge.textContent = isScreen ? "Presenting" : (isPinned ? "Pinned" : "");
+        }
+
+        // Show top priority cards (and always keep local card visible if possible)
+        const visible = idx < visibleSlots || (isLocal && visibleSlots > 0 && idx < maxTiles);
+        card.style.display = visible ? "flex" : "none";
+      });
+
+      const hiddenCount = cards.filter((c) => c.style.display === "none").length;
+      if (hiddenCount > 0) {
+        const overflow = document.createElement("div");
+        overflow.id = "overflowCard";
+        overflow.className = "video-card overflow-card";
+        overflow.onclick = () => { if (!peopleOpen) togglePeople(); };
+
+        const countEl = document.createElement("div");
+        countEl.className = "overflow-count";
+        countEl.textContent = `+${hiddenCount} others`;
+
+        const subEl = document.createElement("div");
+        subEl.className = "overflow-sub";
+        subEl.textContent = "Click to view all participants";
+
+        overflow.append(countEl, subEl);
+        grid.appendChild(overflow);
+      }
+
+      const visibleCount = cards.filter((c) => c.style.display !== "none").length + (hiddenCount > 0 ? 1 : 0);
+      grid.classList.remove("cols-1", "cols-2", "cols-3", "cols-4");
+      if (visibleCount <= 1) grid.classList.add("cols-1");
+      else if (visibleCount <= 4) grid.classList.add("cols-2");
+      else if (visibleCount <= 9) grid.classList.add("cols-3");
+      else grid.classList.add("cols-4");
+
+      updateParticipantCount();
+      if (peopleOpen) renderPeopleList();
+    }
+
+    function updateParticipantCount() {
+      const total = (livekitRoom ? livekitRoom.remoteParticipants.size : 0) + 1;
+      document.getElementById("participantCount").textContent = `${total} in call`;
+      document.getElementById("peopleDrawerCount").textContent = total;
+      document.getElementById("peopleBtnCount").textContent = total;
     }
 
     function syncLocalUI() {
@@ -435,54 +677,171 @@
         btn.className = camEnabled ? "" : "btn-danger";
       });
 
-      const showAvatar = !camEnabled && !screenStream;
+      const screenBtn = document.getElementById("screenBtn");
+      screenBtn.textContent = screenSharing ? "Stop Share" : "Share Screen";
+      screenBtn.className = screenSharing ? "btn-primary" : "";
+
+      const showAvatar = !camEnabled;
       document.getElementById("previewAvatar").style.display = showAvatar ? "flex" : "none";
       document.getElementById("localAvatar").style.display = showAvatar ? "flex" : "none";
 
       const badges = [];
       if (!micEnabled) badges.push("Muted");
-      if (!camEnabled && !screenStream) badges.push("Cam Off");
+      if (!camEnabled) badges.push("Cam Off");
       if (handRaised) badges.push("Hand Raised");
       document.getElementById("localLabel").textContent =
         badges.length ? `You (${badges.join(", ")})` : "You";
     }
 
-    function updateParticipantCount() {
-      const total = Object.keys(peers).length + 1;
-      document.getElementById("participantCount").textContent = `${total} in call`;
-    }
+    function ensureParticipantCard(participant) {
+      const id = participant.identity;
+      let card = document.getElementById(`card-${id}`);
+      if (!card) {
+        joinedAt[id] = joinedAt[id] || Date.now();
+        if (participant.isMicrophoneEnabled) {
+          lastActiveAt[id] = Date.now();
+        }
 
-    function updatePeerLabel(peerId) {
-      const p = peers[peerId];
-      if (!p) return;
-      const label = document.querySelector(`#card-${peerId} .video-label`);
-      const avatar = document.getElementById(`avatar-${peerId}`);
-      if (avatar) {
-        avatar.style.display = p.cam_on ? "none" : "flex";
+        card = document.createElement("div");
+        card.className = "video-card";
+        card.id = `card-${id}`;
+        card.dataset.identity = id;
+        card.dataset.kind = "camera";
+
+        const badge = document.createElement("span");
+        badge.className = "priority-badge";
+
+        const avatar = document.createElement("div");
+        avatar.id = `avatar-${id}`;
+        avatar.className = "avatar-circle";
+        avatar.textContent = getInitials(participant.name || id);
+
+        const label = document.createElement("div");
+        label.id = `label-${id}`;
+        label.className = "video-label";
+
+        card.append(badge, avatar, label);
+        document.getElementById("videoGrid").appendChild(card);
+        refreshGridAndPeople();
       }
+      updateRemoteCardLabel(participant);
+      return card;
+    }
+
+    function updateRemoteCardLabel(participant) {
+      const id = participant.identity;
+      const name = participant.name || id;
+      const label = document.getElementById(`label-${id}`);
+      const avatar = document.getElementById(`avatar-${id}`);
+      const camOn = participant.isCameraEnabled;
+      const micOn = participant.isMicrophoneEnabled;
+
+      if (avatar) avatar.style.display = camOn ? "none" : "flex";
       if (!label) return;
+
       const badges = [];
-      if (!p.mic_on) badges.push("Muted");
-      if (!p.cam_on) badges.push("Cam Off");
-      if (p.hand_raised) badges.push("Hand Raised");
-      label.textContent = badges.length ? `${p.name} (${badges.join(", ")})` : p.name;
+      if (!micOn) badges.push("Muted");
+      if (!camOn) badges.push("Cam Off");
+      if (raisedHandsByName[name]) badges.push("Hand Raised");
+      label.textContent = badges.length ? `${name} (${badges.join(", ")})` : name;
     }
 
-    function sendMediaState() {
-      if (!ws || ws.readyState !== WebSocket.OPEN) return;
-      ws.send(JSON.stringify({
-        type: "media_state",
-        mic_on: micEnabled,
-        cam_on: camEnabled || Boolean(screenStream),
-      }));
+    function removeParticipantCard(participant) {
+      const id = participant.identity;
+      if (pinnedIdentity === id) pinnedIdentity = null;
+      speakingIds.delete(id);
+      delete lastActiveAt[id];
+      delete joinedAt[id];
+      document.getElementById(`card-${id}`)?.remove();
+      document.getElementById(`card-${id}-screen`)?.remove();
+      refreshGridAndPeople();
     }
 
-    function sendHandState() {
-      if (!ws || ws.readyState !== WebSocket.OPEN) return;
-      ws.send(JSON.stringify({
-        type: "hand_state",
-        hand_raised: handRaised,
-      }));
+    function togglePin(identity) {
+      pinnedIdentity = pinnedIdentity === identity ? null : identity;
+      refreshGridAndPeople();
+    }
+
+    function renderPeopleList() {
+      const listEl = document.getElementById("peopleList");
+      const query = (document.getElementById("peopleSearch")?.value || "").trim().toLowerCase();
+      listEl.innerHTML = "";
+
+      const entries = [
+        {
+          id: "local",
+          name: "You",
+          micOn: micEnabled,
+          camOn: camEnabled,
+          presenting: screenSharing,
+          speaking: speakingIds.has("local"),
+          hand: handRaised,
+          score: micEnabled ? 2 : 1,
+        },
+      ];
+
+      if (livekitRoom) {
+        livekitRoom.remoteParticipants.forEach((p) => {
+          const name = p.name || p.identity;
+          const presenting = Boolean(document.getElementById(`card-${p.identity}-screen`));
+          entries.push({
+            id: p.identity,
+            name,
+            micOn: p.isMicrophoneEnabled,
+            camOn: p.isCameraEnabled,
+            presenting,
+            speaking: speakingIds.has(p.identity),
+            hand: Boolean(raisedHandsByName[name]),
+            score: (presenting ? 100 : 0) + (speakingIds.has(p.identity) ? 50 : 0) + (p.isMicrophoneEnabled ? 10 : 0),
+          });
+        });
+      }
+
+      entries.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+
+      entries
+        .filter((e) => !query || e.name.toLowerCase().includes(query))
+        .forEach((e) => {
+          const row = document.createElement("div");
+          row.className = "person-row";
+
+          const left = document.createElement("div");
+          left.className = "person-left";
+
+          const av = document.createElement("div");
+          av.className = "person-avatar";
+          av.textContent = getInitials(e.name);
+
+          const info = document.createElement("div");
+          info.className = "person-info";
+
+          const nameEl = document.createElement("div");
+          nameEl.className = "person-name";
+          nameEl.textContent = e.name;
+
+          const statusParts = [];
+          if (e.presenting) statusParts.push("Presenting");
+          if (e.speaking) statusParts.push("Speaking");
+          statusParts.push(e.micOn ? "Mic On" : "Muted");
+          if (!e.camOn) statusParts.push("Cam Off");
+          if (e.hand) statusParts.push("Hand Raised");
+
+          const metaEl = document.createElement("div");
+          metaEl.className = "person-meta";
+          metaEl.textContent = statusParts.join(" • ");
+
+          info.append(nameEl, metaEl);
+          left.append(av, info);
+
+          const pinBtn = document.createElement("button");
+          const isPinned = pinnedIdentity === e.id;
+          pinBtn.className = isPinned ? "pin-btn btn-primary" : "pin-btn";
+          pinBtn.textContent = isPinned ? "Unpin" : "Pin";
+          pinBtn.onclick = () => togglePin(e.id);
+
+          row.append(left, pinBtn);
+          listEl.appendChild(row);
+        });
     }
 
     function addChatLine(text, isSystem = false) {
@@ -499,114 +858,89 @@
       showToast("Invite link copied!");
     }
 
-    async function initMedia() {
+    async function initPreview() {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showToast("Camera/mic blocked: mobile requires HTTPS (or localhost).");
+        showToast("Camera/mic blocked: requires HTTPS (or localhost).");
+        syncLocalUI();
+        return;
+      }
+      try {
+        previewStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      } catch {
+        try {
+          previewStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          showToast("Camera unavailable — audio only.");
+        } catch {
+          previewStream = new MediaStream();
+          showToast("No camera/mic available — view-only mode.");
+        }
+      }
+      micEnabled = previewStream.getAudioTracks().some((t) => t.enabled);
+      camEnabled = previewStream.getVideoTracks().some((t) => t.enabled);
+      document.getElementById("previewVideo").srcObject = previewStream;
+      syncLocalUI();
+    }
+
+    async function toggleMic() {
+      if (!inCall) {
+        const track = previewStream.getAudioTracks()[0];
+        if (track) {
+          track.enabled = !track.enabled;
+          micEnabled = track.enabled;
+        } else {
+          showToast("Microphone unavailable.");
+        }
         syncLocalUI();
         return;
       }
 
       try {
-        localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        const next = !micEnabled;
+        await livekitRoom.localParticipant.setMicrophoneEnabled(next);
+        micEnabled = next;
+        if (next) lastActiveAt.local = Date.now();
       } catch (err) {
-        try {
-          localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          showToast("Camera unavailable — joined with audio only.");
-        } catch {
-          localStream = new MediaStream();
-          showToast("No camera/mic available — joined in view-only mode.");
-        }
-      }
-
-      micEnabled = localStream.getAudioTracks().some((t) => t.enabled);
-      camEnabled = localStream.getVideoTracks().some((t) => t.enabled);
-      document.getElementById("previewVideo").srcObject = localStream;
-      syncLocalUI();
-    }
-
-    async function attachOrReplaceTrack(kind, newTrack) {
-      for (const [peerId, peerObj] of Object.entries(peers)) {
-        const pc = peerObj.pc;
-        const sender = pc.getSenders().find((s) => s.track && s.track.kind === kind);
-        if (sender) {
-          await sender.replaceTrack(newTrack);
-        } else {
-          const transceiver = pc.getTransceivers().find((t) => t.receiver.track && t.receiver.track.kind === kind);
-          if (transceiver) {
-            transceiver.direction = "sendrecv";
-            await transceiver.sender.replaceTrack(newTrack);
-          } else {
-            pc.addTrack(newTrack, localStream);
-          }
-          await renegotiatePeer(peerId);
-        }
-      }
-    }
-
-    async function renegotiatePeer(peerId) {
-      const peer = peers[peerId];
-      if (!peer || !ws || ws.readyState !== WebSocket.OPEN) return;
-      const offer = await peer.pc.createOffer();
-      await peer.pc.setLocalDescription(offer);
-      ws.send(JSON.stringify({
-        type: "offer",
-        target_peer_id: peerId,
-        sdp: peer.pc.localDescription,
-      }));
-    }
-
-    async function toggleMic() {
-      let track = localStream.getAudioTracks()[0];
-      if (!track) {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showToast("Microphone requires HTTPS on mobile.");
-          return;
-        }
-        try {
-          const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          track = audioStream.getAudioTracks()[0];
-          localStream.addTrack(track);
-          await attachOrReplaceTrack("audio", track);
-          micEnabled = true;
-        } catch (err) {
-          showToast(`Mic unavailable: ${err.message}`);
-          micEnabled = false;
-        }
-      } else {
-        track.enabled = !track.enabled;
-        micEnabled = track.enabled;
+        showToast(`Mic error: ${err.message}`);
       }
       syncLocalUI();
-      sendMediaState();
+      refreshGridAndPeople();
     }
 
     async function toggleCam() {
-      let track = localStream.getVideoTracks()[0];
-      if (!track) {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showToast("Camera requires HTTPS on mobile.");
-          return;
+      if (!inCall) {
+        const track = previewStream.getVideoTracks()[0];
+        if (track) {
+          track.enabled = !track.enabled;
+          camEnabled = track.enabled;
+        } else {
+          showToast("Camera unavailable or busy.");
         }
-        try {
-          const videoStream = await navigator.mediaDevices.getUserMedia({ video: true });
-          track = videoStream.getVideoTracks()[0];
-          localStream.addTrack(track);
-          document.getElementById("previewVideo").srcObject = localStream;
-          if (!screenStream) {
-            document.getElementById("localVideo").srcObject = localStream;
-            await attachOrReplaceTrack("video", track);
-          }
-          camEnabled = true;
-        } catch (err) {
-          showToast("Camera unavailable or in use by another app.");
-          camEnabled = false;
-        }
-      } else {
-        track.enabled = !track.enabled;
-        camEnabled = track.enabled;
+        syncLocalUI();
+        return;
+      }
+
+      try {
+        const next = !camEnabled;
+        await livekitRoom.localParticipant.setCameraEnabled(next);
+        camEnabled = next;
+      } catch (err) {
+        showToast("Camera unavailable or in use by another app.");
+        camEnabled = false;
       }
       syncLocalUI();
-      sendMediaState();
+      refreshGridAndPeople();
+    }
+
+    async function toggleScreenShare() {
+      if (!inCall) return;
+      try {
+        const next = !screenSharing;
+        await livekitRoom.localParticipant.setScreenShareEnabled(next);
+        screenSharing = next;
+      } catch {
+        screenSharing = false;
+      }
+      syncLocalUI();
     }
 
     function toggleHand() {
@@ -615,13 +949,29 @@
       btn.className = handRaised ? "btn-accent" : "";
       btn.textContent = handRaised ? "Lower Hand" : "Raise Hand";
       syncLocalUI();
-      sendHandState();
+      if (peopleOpen) renderPeopleList();
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: "hand_state", hand_raised: handRaised }));
+      }
+    }
+
+    function togglePeople() {
+      peopleOpen = !peopleOpen;
+      if (peopleOpen && chatOpen) {
+        chatOpen = false;
+        document.getElementById("chatPanel").classList.remove("open");
+      }
+      document.getElementById("peoplePanel").classList.toggle("open", peopleOpen);
+      if (peopleOpen) renderPeopleList();
     }
 
     function toggleChat() {
       chatOpen = !chatOpen;
-      const panel = document.getElementById("chatPanel");
-      panel.classList.toggle("open", chatOpen);
+      if (chatOpen && peopleOpen) {
+        peopleOpen = false;
+        document.getElementById("peoplePanel").classList.remove("open");
+      }
+      document.getElementById("chatPanel").classList.toggle("open", chatOpen);
       if (chatOpen) {
         unreadCount = 0;
         const badge = document.getElementById("chatBadge");
@@ -630,156 +980,180 @@
       }
     }
 
-    async function toggleScreenShare() {
-      const btn = document.getElementById("screenBtn");
-      if (screenStream) {
-        stopScreenShare();
-        return;
+    async function connectLiveKit() {
+      const res = await fetchWithAuth(`/api/meetings/${roomId}/livekit-token/`, {
+        method: "POST",
+      });
+      if (!res.ok) {
+        alert("Meeting not found or has ended.");
+        window.location.href = "/";
+        return false;
       }
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-        showToast("Screen share is not supported on this browser.");
-        return;
-      }
-
-      try {
-        screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
-      } catch {
-        return;
+      const lkData = await res.json();
+      if (lkData.is_host) {
+        document.getElementById("endBtn").style.display = "inline-flex";
       }
 
-      const screenTrack = screenStream.getVideoTracks()[0];
-      await attachOrReplaceTrack("video", screenTrack);
-      const localVid = document.getElementById("localVideo");
-      localVid.classList.remove("mirrored");
-      localVid.srcObject = screenStream;
-      btn.textContent = "Stop Share";
-      btn.className = "btn-primary";
-      syncLocalUI();
-      sendMediaState();
+      livekitRoom = new Room({ adaptiveStream: true, dynacast: true });
 
-      screenTrack.onended = stopScreenShare;
-    }
-
-    function stopScreenShare() {
-      if (!screenStream) return;
-      screenStream.getTracks().forEach((t) => t.stop());
-      screenStream = null;
-      const camTrack = localStream.getVideoTracks()[0];
-      if (camTrack) {
-        attachOrReplaceTrack("video", camTrack);
-      }
-      const localVid = document.getElementById("localVideo");
-      localVid.classList.add("mirrored");
-      localVid.srcObject = localStream;
-      const btn = document.getElementById("screenBtn");
-      btn.textContent = "Share Screen";
-      btn.className = "";
-      syncLocalUI();
-      sendMediaState();
-    }
-
-    function createRemoteVideo(peerId, name) {
-      let card = document.getElementById(`card-${peerId}`);
-      if (card) return document.getElementById(`video-${peerId}`);
-
-      card = document.createElement("div");
-      card.className = "video-card";
-      card.id = `card-${peerId}`;
-
-      const video = document.createElement("video");
-      video.id = `video-${peerId}`;
-      video.autoplay = true;
-      video.playsInline = true;
-
-      const avatar = document.createElement("div");
-      avatar.id = `avatar-${peerId}`;
-      avatar.className = "avatar-circle";
-      avatar.textContent = getInitials(name);
-
-      const label = document.createElement("div");
-      label.className = "video-label";
-      label.textContent = name || peerId;
-
-      card.append(video, avatar, label);
-      document.getElementById("videoGrid").appendChild(card);
-      updatePeerLabel(peerId);
-      return video;
-    }
-
-    function removePeer(peerId) {
-      if (peers[peerId]) {
-        peers[peerId].pc.close();
-        delete peers[peerId];
-      }
-      const card = document.getElementById(`card-${peerId}`);
-      if (card) card.remove();
-      updateParticipantCount();
-    }
-
-    function createPeerConnection(peerId, name, isInitiator, initialState = {}) {
-      if (peers[peerId]) return peers[peerId].pc;
-
-      const pc = new RTCPeerConnection(ICE_SERVERS);
-      peers[peerId] = {
-        pc,
-        name,
-        mic_on: initialState.mic_on ?? true,
-        cam_on: initialState.cam_on ?? true,
-        hand_raised: initialState.hand_raised ?? false,
-        pendingCandidates: [],
-      };
-      updateParticipantCount();
-      createRemoteVideo(peerId, name);
-
-      localStream.getTracks().forEach((track) => {
-        pc.addTrack(track, localStream);
+      livekitRoom.on(RoomEvent.ParticipantConnected, (participant) => {
+        ensureParticipantCard(participant);
       });
 
-      if (localStream.getVideoTracks().length === 0) {
-        pc.addTransceiver("video", { direction: "recvonly" });
-      }
-      if (localStream.getAudioTracks().length === 0) {
-        pc.addTransceiver("audio", { direction: "recvonly" });
-      }
+      livekitRoom.on(RoomEvent.ParticipantDisconnected, (participant) => {
+        removeParticipantCard(participant);
+      });
 
-      pc.ontrack = (event) => {
-        const videoEl = createRemoteVideo(peerId, name);
-        if (!videoEl.srcObject) {
-          videoEl.srcObject = event.streams[0] || new MediaStream();
+      livekitRoom.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
+        speakingIds.clear();
+        const now = Date.now();
+        speakers.forEach((p) => {
+          const key = p.isLocal ? "local" : p.identity;
+          speakingIds.add(key);
+          lastActiveAt[key] = now;
+        });
+        refreshGridAndPeople();
+      });
+
+      livekitRoom.on(RoomEvent.TrackSubscribed, (track, publication, participant) => {
+        if (publication.source === Track.Source.ScreenShare) {
+          let screenCard = document.getElementById(`card-${participant.identity}-screen`);
+          if (!screenCard) {
+            screenCard = document.createElement("div");
+            screenCard.className = "video-card screen-share";
+            screenCard.id = `card-${participant.identity}-screen`;
+            screenCard.dataset.identity = participant.identity;
+            screenCard.dataset.kind = "screen";
+
+            const badge = document.createElement("span");
+            badge.className = "priority-badge";
+            badge.textContent = "Presenting";
+
+            const label = document.createElement("div");
+            label.className = "video-label";
+            label.textContent = `${participant.name || participant.identity} (Screen)`;
+
+            const el = track.attach();
+            screenCard.append(badge, el, label);
+            document.getElementById("videoGrid").appendChild(screenCard);
+            refreshGridAndPeople();
+          }
+          return;
         }
-        if (!videoEl.srcObject.getTracks().includes(event.track)) {
-          videoEl.srcObject.addTrack(event.track);
+
+        const card = ensureParticipantCard(participant);
+        const el = track.attach();
+        if (track.kind === Track.Kind.Video) {
+          card.querySelector("video")?.remove();
+          card.prepend(el);
+        } else {
+          el.style.display = "none";
+          card.appendChild(el);
+          lastActiveAt[participant.identity] = Date.now();
         }
-        updatePeerLabel(peerId);
-      };
+        updateRemoteCardLabel(participant);
+        refreshGridAndPeople();
+      });
 
-      pc.onicecandidate = (event) => {
-        if (event.candidate) {
-          ws.send(JSON.stringify({
-            type: "ice-candidate",
-            target_peer_id: peerId,
-            candidate: event.candidate,
-          }));
+      livekitRoom.on(RoomEvent.TrackUnsubscribed, (track, publication, participant) => {
+        track.detach().forEach((el) => el.remove());
+        if (publication.source === Track.Source.ScreenShare) {
+          document.getElementById(`card-${participant.identity}-screen`)?.remove();
         }
-      };
+        updateRemoteCardLabel(participant);
+        refreshGridAndPeople();
+      });
 
-      if (isInitiator) {
-        pc.onnegotiationneeded = async () => {
-          if (pc.signalingState !== "stable") return;
-          await renegotiatePeer(peerId);
-        };
+      livekitRoom.on(RoomEvent.TrackMuted, (publication, participant) => {
+        if (!participant.isLocal) {
+          updateRemoteCardLabel(participant);
+          refreshGridAndPeople();
+        }
+      });
+
+      livekitRoom.on(RoomEvent.TrackUnmuted, (publication, participant) => {
+        if (!participant.isLocal) {
+          if (publication.kind === Track.Kind.Audio) {
+            // Promote participant to front when they turn their mic on
+            lastActiveAt[participant.identity] = Date.now();
+          }
+          updateRemoteCardLabel(participant);
+          refreshGridAndPeople();
+        }
+      });
+
+      livekitRoom.on(RoomEvent.LocalTrackPublished, (publication) => {
+        if (publication.source === Track.Source.Camera && publication.track) {
+          const localVid = document.getElementById("localVideo");
+          publication.track.attach(localVid);
+          camEnabled = true;
+          syncLocalUI();
+          refreshGridAndPeople();
+        } else if (publication.source === Track.Source.Microphone) {
+          micEnabled = true;
+          lastActiveAt.local = Date.now();
+          syncLocalUI();
+          refreshGridAndPeople();
+        } else if (publication.source === Track.Source.ScreenShare && publication.track) {
+          screenSharing = true;
+          let localScreen = document.getElementById("card-local-screen");
+          if (!localScreen) {
+            localScreen = document.createElement("div");
+            localScreen.className = "video-card screen-share";
+            localScreen.id = "card-local-screen";
+            localScreen.dataset.identity = "local";
+            localScreen.dataset.kind = "screen";
+
+            const badge = document.createElement("span");
+            badge.className = "priority-badge";
+            badge.textContent = "Presenting";
+
+            const label = document.createElement("div");
+            label.className = "video-label";
+            label.textContent = "You (Presenting)";
+
+            const el = publication.track.attach();
+            el.muted = true;
+            localScreen.append(badge, el, label);
+            document.getElementById("videoGrid").appendChild(localScreen);
+          }
+          syncLocalUI();
+          refreshGridAndPeople();
+        }
+      });
+
+      livekitRoom.on(RoomEvent.LocalTrackUnpublished, (publication) => {
+        if (publication.source === Track.Source.Camera) {
+          camEnabled = false;
+          syncLocalUI();
+          refreshGridAndPeople();
+        } else if (publication.source === Track.Source.Microphone) {
+          micEnabled = false;
+          syncLocalUI();
+          refreshGridAndPeople();
+        } else if (publication.source === Track.Source.ScreenShare) {
+          screenSharing = false;
+          document.getElementById("card-local-screen")?.remove();
+          syncLocalUI();
+          refreshGridAndPeople();
+        }
+      });
+
+      await livekitRoom.connect(lkData.url, lkData.token);
+
+      livekitRoom.remoteParticipants.forEach((p) => ensureParticipantCard(p));
+
+      if (micEnabled) {
+        try { await livekitRoom.localParticipant.setMicrophoneEnabled(true); }
+        catch { micEnabled = false; }
       }
-
-      return pc;
-    }
-
-    async function flushCandidates(peerId) {
-      const peer = peers[peerId];
-      if (!peer) return;
-      while (peer.pendingCandidates.length > 0) {
-        const c = peer.pendingCandidates.shift();
-        await peer.pc.addIceCandidate(c);
+      if (camEnabled) {
+        try { await livekitRoom.localParticipant.setCameraEnabled(true); }
+        catch { camEnabled = false; }
       }
+      syncLocalUI();
+      refreshGridAndPeople();
+      return true;
     }
 
     function connectWebSocket() {
@@ -789,29 +1163,15 @@
         `${protocol}://${location.host}/ws/meeting/${roomId}/?token=${encodeURIComponent(currentToken)}`
       );
 
-      ws.onmessage = async (event) => {
+      ws.onmessage = (event) => {
         const data = JSON.parse(event.data);
-
         if (data.type === "room_joined") {
-          addChatLine(`Connected! (${data.participants.length} others in room)`, true);
-          if (data.is_host) {
-            document.getElementById("endBtn").style.display = "inline-flex";
+          addChatLine("Chat connected!", true);
+          if (handRaised) {
+            ws.send(JSON.stringify({ type: "hand_state", hand_raised: true }));
           }
-          for (const p of data.participants) {
-            createPeerConnection(p.peer_id, p.name, true, {
-              mic_on: p.mic_on,
-              cam_on: p.cam_on,
-              hand_raised: p.hand_raised,
-            });
-          }
-          updateParticipantCount();
-          sendMediaState();
-          if (handRaised) sendHandState();
-        } else if (data.type === "user_joined") {
+        } else if (data.type === "user_joined" || data.type === "user_left") {
           addChatLine(data.message, true);
-        } else if (data.type === "user_left") {
-          addChatLine(data.message, true);
-          removePeer(data.peer_id);
         } else if (data.type === "chat") {
           addChatLine(`${data.sender_name}: ${data.message}`);
           if (!chatOpen) {
@@ -820,62 +1180,24 @@
             badge.textContent = unreadCount;
             badge.style.display = "inline";
           }
-        } else if (data.type === "media_state") {
-          if (peers[data.sender_peer_id]) {
-            peers[data.sender_peer_id].mic_on = data.mic_on;
-            peers[data.sender_peer_id].cam_on = data.cam_on;
-            updatePeerLabel(data.sender_peer_id);
-          }
         } else if (data.type === "hand_state") {
-          if (peers[data.sender_peer_id]) {
-            peers[data.sender_peer_id].hand_raised = data.hand_raised;
-            updatePeerLabel(data.sender_peer_id);
-            if (data.hand_raised) {
-              showToast(`${data.sender_name} raised their hand`);
-            }
+          raisedHandsByName[data.sender_name] = data.hand_raised;
+          if (livekitRoom) {
+            livekitRoom.remoteParticipants.forEach((p) => updateRemoteCardLabel(p));
           }
+          if (peopleOpen) renderPeopleList();
+          if (data.hand_raised) showToast(`${data.sender_name} raised their hand`);
         } else if (data.type === "meeting_ended") {
           alert(data.message);
           leaveCall();
-        } else if (data.type === "offer") {
-          const pc = createPeerConnection(data.sender_peer_id, data.sender_name, false);
-          await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
-          await flushCandidates(data.sender_peer_id);
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          ws.send(JSON.stringify({
-            type: "answer",
-            target_peer_id: data.sender_peer_id,
-            sdp: pc.localDescription,
-          }));
-        } else if (data.type === "answer") {
-          const peer = peers[data.sender_peer_id];
-          if (peer) {
-            await peer.pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
-            await flushCandidates(data.sender_peer_id);
-          }
-        } else if (data.type === "ice-candidate") {
-          const peer = peers[data.sender_peer_id];
-          if (!peer) return;
-          const candidate = new RTCIceCandidate(data.candidate);
-          if (peer.pc.remoteDescription) {
-            await peer.pc.addIceCandidate(candidate);
-          } else {
-            peer.pendingCandidates.push(candidate);
-          }
         }
       };
 
       ws.onclose = async (e) => {
-        if (e.code === 4001) {
-          if (!authRetried) {
-            authRetried = true;
-            const newToken = await refreshAccessToken();
-            if (newToken) {
-              connectWebSocket();
-              return;
-            }
-          }
+        if (e.code === 4001 && !authRetried) {
+          authRetried = true;
+          const newToken = await refreshAccessToken();
+          if (newToken) { connectWebSocket(); return; }
           logout();
         } else if (e.code === 4004) {
           alert("Meeting not found or has ended.");
@@ -884,32 +1206,38 @@
       };
     }
 
-    function joinCall() {
+    async function joinCall() {
+      const btn = document.getElementById("joinBtn");
+      btn.disabled = true;
+      btn.textContent = "Joining...";
+
+      previewStream.getTracks().forEach((t) => t.stop());
+      document.getElementById("previewVideo").srcObject = null;
+
+      inCall = true;
+      const ok = await connectLiveKit();
+      if (!ok) return;
+
       document.getElementById("prejoinView").style.display = "none";
       document.getElementById("callView").style.display = "flex";
-      document.getElementById("previewVideo").srcObject = null;
-      document.getElementById("localVideo").srcObject = localStream;
-      syncLocalUI();
+      refreshGridAndPeople();
       connectWebSocket();
     }
 
     function cancelJoin() {
-      if (localStream) localStream.getTracks().forEach((t) => t.stop());
+      previewStream.getTracks().forEach((t) => t.stop());
       window.location.href = "/";
     }
 
-    function leaveCall() {
+    async function leaveCall() {
       if (ws) ws.close();
-      if (localStream) localStream.getTracks().forEach((t) => t.stop());
-      if (screenStream) screenStream.getTracks().forEach((t) => t.stop());
+      if (livekitRoom) await livekitRoom.disconnect();
       window.location.href = "/";
     }
 
     async function endMeeting() {
-      await fetchWithAuth(`/api/meetings/${roomId}/end/`, {
-        method: "POST",
-      });
-      leaveCall();
+      await fetchWithAuth(`/api/meetings/${roomId}/end/`, { method: "POST" });
+      await leaveCall();
     }
 
     document.getElementById("chatForm").addEventListener("submit", (e) => {
@@ -921,7 +1249,11 @@
       input.value = "";
     });
 
-    initMedia();
+    window.addEventListener("resize", () => {
+      if (inCall) refreshGridAndPeople();
+    });
+
+    initPreview();
   </script>
 </body>
 </html>
