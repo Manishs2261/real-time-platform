@@ -123,3 +123,8 @@ Before deploying to a public/production server, update `config/settings.py`:
 
 pip freeze > requirements.txt
 pip install -r requirements.txt
+
+
+चालू करना (background में)	docker compose up -d
+बंद करना	docker compose down
+चल रहा है या नहीं देखना	docker ps

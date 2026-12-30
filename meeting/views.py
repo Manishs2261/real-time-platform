@@ -1,5 +1,4 @@
 
-from yaml import serializer
 from rest_framework.views import APIView
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
@@ -11,9 +10,9 @@ from django.shortcuts import get_object_or_404
 from rest_framework.response import Response
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
-from .models import Meeting
-from .serializers import MeetingSerializer
-from  rest_framework.generics import ListAPIView
+from .models import Meeting, ChatMessage
+from .serializers import MeetingSerializer, ChatMessageSerializer
+from rest_framework.generics import ListAPIView
 
 import uuid
 from django.conf import settings
@@ -118,3 +117,13 @@ class LiveKitTokenView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class MeetingChatHistoryView(ListAPIView):
+    serializer_class = ChatMessageSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        room_id = self.kwargs["room_id"]
+        meeting = get_object_or_404(Meeting, room_id=room_id)
+        return ChatMessage.objects.filter(meeting=meeting).select_related("sender")

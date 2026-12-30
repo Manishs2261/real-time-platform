@@ -291,6 +291,17 @@
       word-wrap: break-word;
       line-height: 1.4;
     }
+    .chat-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 3px;
+      gap: 8px;
+    }
+    .chat-meta strong { color: #8ab4f8; font-weight: 600; }
+    .chat-text a { color: #8ab4f8; text-decoration: underline; word-break: break-all; }
     .chat-system {
       background: transparent;
       color: var(--muted);
@@ -844,6 +855,51 @@
         });
     }
 
+    function appendLinkifiedText(container, text) {
+      const urlRegex = /(https?:\/\/[^\s]+)/g;
+      let lastIdx = 0;
+      let match;
+      while ((match = urlRegex.exec(text)) !== null) {
+        if (match.index > lastIdx) {
+          container.appendChild(document.createTextNode(text.slice(lastIdx, match.index)));
+        }
+        const a = document.createElement("a");
+        a.href = match[0];
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = match[0];
+        container.appendChild(a);
+        lastIdx = urlRegex.lastIndex;
+      }
+      if (lastIdx < text.length) {
+        container.appendChild(document.createTextNode(text.slice(lastIdx)));
+      }
+    }
+
+    function addChatMessage(senderName, text, createdAt = null) {
+      const box = document.getElementById("chatMessages");
+      const div = document.createElement("div");
+      div.className = "chat-msg";
+
+      const meta = document.createElement("div");
+      meta.className = "chat-meta";
+      const author = document.createElement("strong");
+      author.textContent = senderName || "User";
+      const time = document.createElement("span");
+      if (createdAt) {
+        time.textContent = new Date(createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      }
+      meta.append(author, time);
+
+      const body = document.createElement("div");
+      body.className = "chat-text";
+      appendLinkifiedText(body, text);
+
+      div.append(meta, body);
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
     function addChatLine(text, isSystem = false) {
       const box = document.getElementById("chatMessages");
       const div = document.createElement("div");
@@ -1166,6 +1222,17 @@
       ws.onmessage = (event) => {
         const data = JSON.parse(event.data);
         if (data.type === "room_joined") {
+          document.getElementById("chatMessages").innerHTML = "";
+          const history = data.chat_history || [];
+          history.forEach((m) => {
+            addChatMessage(m.sender_name, m.message, m.created_at);
+          });
+          if (history.length > 0 && !chatOpen) {
+            unreadCount = history.length;
+            const badge = document.getElementById("chatBadge");
+            badge.textContent = unreadCount;
+            badge.style.display = "inline";
+          }
           addChatLine("Chat connected!", true);
           if (handRaised) {
             ws.send(JSON.stringify({ type: "hand_state", hand_raised: true }));
@@ -1173,7 +1240,7 @@
         } else if (data.type === "user_joined" || data.type === "user_left") {
           addChatLine(data.message, true);
         } else if (data.type === "chat") {
-          addChatLine(`${data.sender_name}: ${data.message}`);
+          addChatMessage(data.sender_name, data.message, data.created_at);
           if (!chatOpen) {
             unreadCount += 1;
             const badge = document.getElementById("chatBadge");

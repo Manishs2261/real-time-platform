@@ -8,7 +8,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import AccessToken
 from config.asgi import application
-from .models import Meeting
+from .models import Meeting, ChatMessage
 
 User = get_user_model()
 
@@ -57,6 +57,17 @@ class MeetingAPITests(APITestCase):
         # Ended meeting is no longer joinable
         detail_res = self.client.get(f"/api/meetings/{meeting.room_id}/")
         self.assertEqual(detail_res.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_chat_history_persists_after_meeting_ends(self):
+        meeting = Meeting.objects.create(title="Notes", host=self.host, is_active=False)
+        ChatMessage.objects.create(
+            meeting=meeting, sender=self.host, message="Check https://example.com"
+        )
+        self.client.force_authenticate(user=self.host)
+        res = self.client.get(f"/api/meetings/{meeting.room_id}/chat/")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(res.data), 1)
+        self.assertEqual(res.data[0]["message"], "Check https://example.com")
 
 
 class MeetingWebSocketTests(TransactionTestCase):
@@ -115,5 +126,20 @@ class MeetingWebSocketTests(TransactionTestCase):
         self.assertEqual(msg1["message"], "Namaste!")
         self.assertEqual(msg2["sender_name"], "Guest")
 
+        # A third late joiner should receive saved chat_history in room_joined
+        late_user = await User.objects.acreate_user(
+            email="wslate@example.com", password="Password123", first_name="Late"
+        )
+        late_token = str(AccessToken.for_user(late_user))
+        c3 = WebsocketCommunicator(
+            application, f"/ws/meeting/{meeting.room_id}/?token={late_token}"
+        )
+        ok3, _ = await c3.connect()
+        self.assertTrue(ok3)
+        joined3 = await c3.receive_json_from()
+        self.assertEqual(len(joined3["chat_history"]), 1)
+        self.assertEqual(joined3["chat_history"][0]["message"], "Namaste!")
+
         await c1.disconnect()
         await c2.disconnect()
+        await c3.disconnect()
