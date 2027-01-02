@@ -1,9 +1,13 @@
 from django.test import TestCase
 
 # Create your tests here.
+from datetime import timedelta
+from io import StringIO
 from channels.testing import WebsocketCommunicator
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import TransactionTestCase
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 from rest_framework_simplejwt.tokens import AccessToken
@@ -68,6 +72,35 @@ class MeetingAPITests(APITestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         self.assertEqual(len(res.data), 1)
         self.assertEqual(res.data[0]["message"], "Check https://example.com")
+
+    def test_cleanup_old_chats_command(self):
+        ended = Meeting.objects.create(title="Old", host=self.host, is_active=False)
+        old_msg = ChatMessage.objects.create(
+            meeting=ended, sender=self.host, message="Old message"
+        )
+        # Backdate created_at beyond 30 days
+        ChatMessage.objects.filter(id=old_msg.id).update(
+            created_at=timezone.now() - timedelta(days=45)
+        )
+        recent_msg = ChatMessage.objects.create(
+            meeting=ended, sender=self.host, message="Recent message"
+        )
+
+        active = Meeting.objects.create(title="Active", host=self.host, is_active=True)
+        for i in range(5):
+            ChatMessage.objects.create(
+                meeting=active, sender=self.host, message=f"Msg {i}"
+            )
+
+        out = StringIO()
+        call_command("cleanup_old_chats", days=30, keep_per_active=3, dry_run=True, stdout=out)
+        self.assertTrue(ChatMessage.objects.filter(id=old_msg.id).exists())
+        self.assertEqual(ChatMessage.objects.filter(meeting=active).count(), 5)
+
+        call_command("cleanup_old_chats", days=30, keep_per_active=3, stdout=out)
+        self.assertFalse(ChatMessage.objects.filter(id=old_msg.id).exists())
+        self.assertTrue(ChatMessage.objects.filter(id=recent_msg.id).exists())
+        self.assertEqual(ChatMessage.objects.filter(meeting=active).count(), 3)
 
 
 class MeetingWebSocketTests(TransactionTestCase):

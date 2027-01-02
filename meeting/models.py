@@ -43,10 +43,13 @@ class ChatMessage(models.Model):
         related_name="chat_messages",
     )
     message = models.TextField()
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
         ordering = ["created_at"]
+        indexes = [
+            models.Index(fields=["meeting", "created_at"]),
+        ]
 
     def __str__(self):
         return f"{self.sender.email}: {self.message[:30]}"
